@@ -48,7 +48,7 @@ Original environment: R 4.3.3, mice 3.16.0, VIM 6.2.2, caret 6.0-94, glmnet 4.1-
 R ≥ 4.3 with: mice, VIM, vcd, car, MASS, caret, glmnet, pROC, rstatix, effectsize, Rtsne, uwot, themis, ROSE, psych, corrplot, GGally, lmtest, nortest, patchwork, plotly, dplyr, tidyr, ggplot2.
 
 ## AI usage
-Claude (Anthropic) was used as a coding and writing assistant (see the report's AI Tool Usage Statement).
+ChatGPT,Claude were used as a supplementary tool to ve-rify the correctness of the R code and to review the imple-mentation of statistical tests. It was also used to clarify statistical methods and confirm the appropriateness of cer-tain analytical procedures. The coding, analysis, interpreta-tion of results, and report writing were primarily carried out by the author, who takes full responsibility for the content.
 
 ## Data citation
 P. Cortez and A. Silva, "Using data mining to predict secondary school student performance," FUBUTEC 2008.
