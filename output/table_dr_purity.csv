@@ -1,0 +1,12 @@
+"embedding","knn_purity"
+"PCA (PC1-PC2)",0.597
+"t-SNE perplexity=5",0.593
+"t-SNE perplexity=15",0.597
+"t-SNE perplexity=30",0.611
+"t-SNE perplexity=50",0.597
+"UMAP k=5, min_dist=0.01",0.585
+"UMAP k=5, min_dist=0.50",0.59
+"UMAP k=15, min_dist=0.01",0.596
+"UMAP k=15, min_dist=0.50",0.595
+"UMAP k=50, min_dist=0.50",0.592
+"random baseline",0.558

@@ -1,0 +1,7 @@
+"feature","median_fail","median_pass","MW_p","skew","fail_rate_if_1","fail_rate_if_0"
+"log_abs",1.6094379124341,1.6094379124341,0.796,0.04,NA,NA
+"parent_edu",3,3,0.00572,-0.47,NA,NA
+"alc",1.28571428571429,1.28571428571429,0.343,1.65,NA,NA
+"failures_c",0,0,1.72e-11,1.91,NA,NA
+"any_fail",NA,NA,2.07e-10,NA,0.627,0.25
+"zero_abs",NA,NA,0.0182,NA,0.43,0.295

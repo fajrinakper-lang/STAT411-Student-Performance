@@ -1,0 +1,151 @@
+Train events (fail): 98 / 297 
+PCA comps used: 12 
+   alpha     lambda
+25     0 0.02894266
+   alpha      lambda
+11     1 0.001060818
+   alpha     lambda
+18   0.1 0.00554102
+There were 50 or more warnings (use warnings() to see the first 50)
+                          Model CV_AUC CV_AUC_sd CV_Sens CV_Spec Accuracy Kappa
+1   Logistic - all raw features  0.653     0.083   0.298   0.870    0.704 0.249
+2     Logistic - all engineered  0.696     0.084   0.369   0.872    0.704 0.275
+3       Logistic - stepwise AIC  0.670     0.086   0.329   0.851    0.755 0.372
+4      Logistic - PCA (80% var)  0.667     0.098   0.274   0.905    0.786 0.436
+5                         Ridge  0.697     0.083   0.294   0.890    0.714 0.281
+6                         Lasso  0.697     0.084   0.351   0.872    0.704 0.275
+7                   Elastic Net  0.698     0.083   0.341   0.878    0.704 0.275
+8              Logistic + SMOTE  0.691     0.086   0.614   0.671    0.755 0.469
+9               Logistic + ROSE  0.689     0.086   0.620   0.614    0.694 0.326
+10    Logistic + cost-sensitive  0.697     0.082   0.630   0.666    0.735 0.425
+11          Elastic Net + SMOTE  0.696     0.081   0.610   0.676    0.735 0.425
+12 Elastic Net + cost-sensitive  0.699     0.082   0.600   0.684    0.745 0.442
+   Sensitivity Specificity Precision    F1 BalAcc   AUC
+1        0.344       0.879     0.579 0.431  0.611 0.729
+2        0.406       0.848     0.565 0.473  0.627 0.751
+3        0.406       0.924     0.722 0.520  0.665 0.748
+4        0.406       0.970     0.867 0.553  0.688 0.741
+5        0.375       0.879     0.600 0.462  0.627 0.758
+6        0.406       0.848     0.565 0.473  0.627 0.752
+7        0.406       0.848     0.565 0.473  0.627 0.754
+8        0.719       0.773     0.605 0.657  0.746 0.761
+9        0.594       0.742     0.528 0.559  0.668 0.681
+10       0.688       0.758     0.579 0.629  0.723 0.761
+11       0.688       0.758     0.579 0.629  0.723 0.756
+12       0.688       0.773     0.595 0.638  0.730 0.768
+                variable p_raw_model p_fe_model
+1                    age      0.7350    0.57900
+2               absences      0.0359         NA
+3              studytime      0.2450    0.59500
+4                  goout      0.5930    0.32400
+5                 health      0.3070    0.28600
+6                 famrel      0.4960    0.55700
+7               freetime      0.0977    0.08210
+8                   Dalc      0.4150         NA
+9                   Walc      0.9820         NA
+10 log_abs (no zero_abs)          NA    0.00055
+11               log_abs          NA    0.73500
+12                   alc          NA    0.74700
+13            parent_edu          NA    0.28500
+       model max_VIF    which
+1        raw    3.06     Medu
+2 engineered    3.56  log_abs
+3   stepwise    3.27 zero_abs
+       sex    address       Mjob  schoolsup     higher        age       Medu 
+      1.39       1.18       1.33       1.23       1.23       1.32       3.06 
+      Fedu traveltime  studytime   failures     famrel   freetime      goout 
+      1.99       1.28       1.37       1.26       1.16       1.26       1.74 
+      Dalc       Walc     health   absences 
+      1.80       2.40       1.09       1.26 
+$bt
+                variable p_raw_model p_fe_model
+1                    age      0.7350    0.57900
+2               absences      0.0359         NA
+3              studytime      0.2450    0.59500
+4                  goout      0.5930    0.32400
+5                 health      0.3070    0.28600
+6                 famrel      0.4960    0.55700
+7               freetime      0.0977    0.08210
+8                   Dalc      0.4150         NA
+9                   Walc      0.9820         NA
+10 log_abs (no zero_abs)          NA    0.00055
+11               log_abs          NA    0.73500
+12                   alc          NA    0.74700
+13            parent_edu          NA    0.28500
+
+$vif
+       model max_VIF    which
+1        raw    3.06     Medu
+2 engineered    3.56  log_abs
+3   stepwise    3.27 zero_abs
+
+$infl
+           cooks_gt_4n max_cook std_resid_gt3
+raw                 26    0.042             0
+engineered          20    0.040             0
+stepwise            15    0.038             0
+
+$hl
+       model       HL df   p.value
+1        raw 4.123204  8 0.8458399
+2 engineered 7.030667  8 0.5333276
+3   stepwise 3.890156  8 0.8668955
+
+$epv
+       raw engineered   stepwise 
+       4.7        4.9        8.2 
+
+$aic
+       raw engineered   stepwise 
+  363.5115   346.4629   337.3548 
+
+                     term   beta      OR       lo     hi        p pooled_OR
+(Intercept)   (Intercept) -4.970 0.00692 9.96e-05  0.481 2.15e-02   0.00456
+sexM                 sexM -0.424 0.65400 3.66e-01  1.170 1.52e-01   0.64800
+Mjobhealth     Mjobhealth -1.440 0.23700 6.27e-02  0.897 3.40e-02   0.20800
+Mjobother       Mjobother -0.252 0.77700 3.53e-01  1.710 5.31e-01   0.84800
+Mjobservices Mjobservices -1.020 0.36000 1.48e-01  0.879 2.49e-02   0.47000
+Mjobteacher   Mjobteacher  0.265 1.30000 4.90e-01  3.470 5.95e-01   1.52000
+schoolsupyes schoolsupyes  1.120 3.06000 1.32e+00  7.130 9.45e-03   2.93000
+age                   age  0.196 1.22000 9.60e-01  1.540 1.05e-01   1.23000
+failures_c     failures_c  1.030 2.81000 1.74e+00  4.510 2.08e-05   2.80000
+famrel             famrel -0.331 0.71800 5.24e-01  0.984 3.96e-02   0.75100
+goout               goout  0.377 1.46000 1.11e+00  1.910 6.03e-03   1.48000
+log_abs           log_abs  0.432 1.54000 1.00e+00  2.360 4.77e-02   1.52000
+zero_abs         zero_abs  2.030 7.58000 2.54e+00 22.600 2.79e-04   6.16000
+             pooled_p
+(Intercept)  3.12e-02
+sexM         1.44e-01
+Mjobhealth   4.37e-02
+Mjobother    6.85e-01
+Mjobservices 1.30e-01
+Mjobteacher  4.23e-01
+schoolsupyes 1.36e-02
+age          1.40e-01
+failures_c   2.27e-05
+famrel       8.00e-02
+goout        1.38e-02
+log_abs      8.59e-02
+zero_abs     3.51e-03
+              Ridge  Lasso Elastic Net
+(Intercept)  -0.817 -0.876      -0.862
+sexM         -0.243 -0.298      -0.290
+addressUrban -0.030 -0.033      -0.033
+Mjobhealth   -0.218 -0.293      -0.276
+Mjobother    -0.018 -0.055      -0.047
+Mjobservices -0.232 -0.340      -0.316
+Mjobteacher   0.199  0.238       0.232
+schoolsupyes  0.309  0.390       0.374
+higheryes    -0.153 -0.158      -0.159
+age           0.204  0.235       0.230
+parent_edu   -0.097 -0.134      -0.124
+traveltime    0.056  0.057       0.058
+studytime    -0.154 -0.194      -0.189
+failures_c    0.464  0.549       0.531
+famrel       -0.222 -0.298      -0.281
+freetime      0.007  0.000       0.000
+goout         0.345  0.496       0.463
+alc          -0.104 -0.191      -0.171
+health        0.165  0.190       0.187
+log_abs       0.194  0.470       0.394
+zero_abs      0.510  0.847       0.758

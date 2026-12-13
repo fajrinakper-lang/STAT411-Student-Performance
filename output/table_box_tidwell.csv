@@ -1,0 +1,14 @@
+"variable","p_raw_model","p_fe_model"
+"age",0.735,0.579
+"absences",0.0359,NA
+"studytime",0.245,0.595
+"goout",0.593,0.324
+"health",0.307,0.286
+"famrel",0.496,0.557
+"freetime",0.0977,0.0821
+"Dalc",0.415,NA
+"Walc",0.982,NA
+"log_abs (no zero_abs)",NA,0.00055
+"log_abs",NA,0.735
+"alc",NA,0.747
+"parent_edu",NA,0.285

@@ -1,0 +1,17 @@
+"variable","level","n","pct.Var1","pct.Freq"
+"sex","F",208,"F",52.7
+"sex","M",187,"M",47.3
+"address","Rural",88,"Rural",22.3
+"address","Urban",307,"Urban",77.7
+"Mjob","at_home",50,"at_home",12.7
+"Mjob","health",33,"health",8.4
+"Mjob","other",122,"other",30.9
+"Mjob","services",94,"services",23.8
+"Mjob","teacher",54,"teacher",13.7
+"Mjob",NA,42,NA,10.6
+"schoolsup","no",344,"no",87.1
+"schoolsup","yes",51,"yes",12.9
+"higher","no",20,"no",5.1
+"higher","yes",375,"yes",94.9
+"pass","fail",130,"fail",32.9
+"pass","pass",265,"pass",67.1
