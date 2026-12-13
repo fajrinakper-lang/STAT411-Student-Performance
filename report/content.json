@@ -1,0 +1,1298 @@
+{
+ "body": [
+  {
+   "type": "p",
+   "text": "**~Abstract~—In this project we try to find, early in the school year, the students who will fail their final mathematics grade (G3 < 10 out of 20). We use only background information about the students, such as family, habits and past failures. We do not use their earlier grades. The data are the UCI Student Performance data with 395 Portuguese students. We cleaned the data, made 5.74% of the values missing as the project asks, and filled them with multiple imputation (MICE). The analysis showed that past failures, not wanting to go to university, mother’s job, going out often and getting school support are linked to failing. We fixed a problem in the model caused by a U-shaped effect of absences. We compared normal, stepwise, PCA, ridge, lasso and elastic-net logistic regression models, with and without balancing the classes (SMOTE, ROSE and class weights). All models had a test AUC of about 0.75. Balancing increased the share of failing students that the model finds from about 40% to about 70%.**",
+   "o": {
+    "noIndent": true,
+    "size": 20
+   }
+  },
+  {
+   "type": "p",
+   "text": "**~Index Terms~—educational data mining, multiple imputation, logistic regression, regularization, SMOTE, t-SNE, UMAP.**",
+   "o": {
+    "noIndent": true,
+    "size": 20,
+    "after": 100
+   }
+  },
+  {
+   "type": "h1",
+   "text": "Introduction"
+  },
+  {
+   "type": "p",
+   "text": "Students who fail mathematics in secondary school often leave school later. For this reason, schools want to find students at risk early, before any grades are given. This project has two goals: (i) to find which student characteristics are linked to failing the final mathematics grade, and (ii) to build and compare simple statistical models that predict ~fail~ (G3 < 10) or ~pass~.",
+   "o": {}
+  },
+  {
+   "type": "p",
+   "text": "The data come from the UCI Machine Learning Repository (dataset 320, mathematics course) [1], [2]. They were collected with questionnaires and school records in two schools in Portugal. The original file has 395 students and 33 variables. The guideline allows at most five qualitative variables, so we kept 21 variables (Table 1). In the outcome, 265 students passed (67.1%) and 130 failed (32.9%), so the classes are not balanced. The period grades G1 and G2 are very close to the final grade G3 (correlations 0.88 and 0.96). If we used them, the model would almost know the answer (data leakage) and it could not warn early. So we used G1 and G2 only in the exploratory analysis, not in the models.",
+   "o": {}
+  },
+  {
+   "type": "table",
+   "caption": "Description of the analyzed variables",
+   "header": [
+    "Variable",
+    "Type",
+    "Description (coding)"
+   ],
+   "rows": [
+    [
+     "sex",
+     "Nominal",
+     "F / M"
+    ],
+    [
+     "address",
+     "Nominal",
+     "Rural / Urban home"
+    ],
+    [
+     "Mjob",
+     "Nominal",
+     "Mother’s job: at_home, health, other, services, teacher"
+    ],
+    [
+     "schoolsup",
+     "Binary",
+     "Extra educational support (yes/no)"
+    ],
+    [
+     "higher",
+     "Binary",
+     "Wants higher education (yes/no)"
+    ],
+    [
+     "age",
+     "Numeric",
+     "15–22 years"
+    ],
+    [
+     "Medu, Fedu",
+     "Ordinal",
+     "Mother’s/father’s education 0–4"
+    ],
+    [
+     "traveltime, studytime",
+     "Ordinal",
+     "Home–school travel 1–4; weekly study 1–4"
+    ],
+    [
+     "failures",
+     "Count",
+     "Past class failures 0–3"
+    ],
+    [
+     "famrel, freetime, goout",
+     "Likert",
+     "Family relations, free time, going out 1–5"
+    ],
+    [
+     "Dalc, Walc, health",
+     "Likert",
+     "Workday/weekend alcohol, health 1–5"
+    ],
+    [
+     "absences",
+     "Count",
+     "School absences 0–93"
+    ],
+    [
+     "G1, G2",
+     "Numeric",
+     "1st/2nd period grade 0–20 (EDA only)"
+    ],
+    [
+     "G3 → pass",
+     "Target",
+     "Final grade 0–20; fail if G3 < 10"
+    ]
+   ],
+   "widths": [
+    1500,
+    800,
+    2740
+   ]
+  },
+  {
+   "type": "h1",
+   "text": "Methods"
+  },
+  {
+   "type": "h2",
+   "text": "A. Tidying and Missingness Generation"
+  },
+  {
+   "type": "p",
+   "text": "We checked for repeated rows, wrong labels, impossible values and grades that do not make sense. The data had no missing values, so we deleted some values on purpose (seed 411) until 5.74% of all cells were missing. In five variables (age, Fedu, famrel, freetime, health) the values were deleted completely at random (MCAR). In four variables the chance of a missing value depended on another variable (MAR): absences on Walc, studytime on sex, Mjob on Medu and goout on address. We did not delete any outcome values. Because we know how the values were deleted, we can see whether the tests find the right reason.",
+   "o": {}
+  },
+  {
+   "type": "h2",
+   "text": "B. Exploratory Data Analysis (before imputation)"
+  },
+  {
+   "type": "p",
+   "text": "As the guideline says, we did the EDA on the data with missing values, before filling them. For single variables we used summary statistics, normality tests, histograms and box plots with points. For two numeric variables we used a Spearman correlation matrix, which is suitable for ratings, and scatter plots. For categorical variables we used chi-square tests, Cramér’s V (strength of the relation, from 0 to 1), odds ratios with 95% confidence intervals and mosaic plots. A Cochran–Mantel–Haenszel (CMH) test checked for a hidden third variable (confounding). An interactive ~plotly~ plot is in the GitHub repository.",
+   "o": {}
+  },
+  {
+   "type": "h2",
+   "text": "C. Missing-Data Analysis and Imputation"
+  },
+  {
+   "type": "p",
+   "text": "First we looked at the patterns of missing values. Then Little’s test [3] checked if the values could be missing completely at random. For each variable with missing values, we also tested if other fully observed variables can predict where the missing values are. Before filling, we split the data into a training set (297 students) and a test set (98 students), keeping the same pass/fail ratio (seed 411). We fitted MICE [4] (5 imputations, predictive mean matching) on the training students only. The imputation model used only the 18 predictors: the outcome G3 and the earlier grades G1 and G2 were not used, because they are not known at the start of the year. The test students were filled with the model fitted on the training students (the mice “ignore” option). This stops information from the test set from leaking into training. All later analyses use the first filled dataset (m = 1); the five datasets are used together only to pool the final model (Table IX). We also tried k-nearest-neighbour (k-NN) imputation. To check that filling did not change the data, we used Kolmogorov–Smirnov (KS) tests, means, standard deviations and density plots.",
+   "o": {}
+  },
+  {
+   "type": "h2",
+   "text": "D. Confirmatory Data Analysis"
+  },
+  {
+   "type": "p",
+   "text": "Each question from the EDA was tested with a statistical test. Before using a t-test or ANOVA, we checked normality (Shapiro–Wilk test and QQ plots) and equal variances (Levene test). When a rule was not met, we used the non-parametric test instead: Mann–Whitney, Wilcoxon signed-rank or Kruskal–Wallis with Dunn’s test. Effect sizes (r, ε²) show how big each difference is. For past failures we joined 2 and 3 failures into one group “2+”, because only 16 students have 3 failures. These tests use the first filled dataset (n = 395).",
+   "o": {}
+  },
+  {
+   "type": "h2",
+   "text": "E. Feature Engineering, Selection and Dimension Reduction"
+  },
+  {
+   "type": "p",
+   "text": "We made six new features: log_abs = log(1 + absences); zero_abs = 1 if absences = 0; parent_edu = the higher of Medu and Fedu; alc = (5·Dalc + 2·Walc)/7; failures_c = failures with 2 and 3 joined as “2+” (coded 0, 1, 2); and any_fail = 1 if the student failed at least once. any_fail was used only to describe the data; the models use failures_c, which carries the same information and more. For feature selection we used three methods on the training set: a filter (each variable tested alone, p < 0.05), a wrapper (stepwise selection with AIC) and an embedded method (lasso). For dimension reduction, we fitted PCA on the standardized training data. We also drew t-SNE (perplexity 5–50) and UMAP (n_neighbors 5–50, min_dist 0.01 and 0.5) maps with different settings. We scored each map with kNN purity: the share of a student’s 15 nearest neighbours that have the same outcome.",
+   "o": {}
+  },
+  {
+   "type": "h2",
+   "text": "F. Statistical Modeling"
+  },
+  {
+   "type": "p",
+   "text": "The outcome has two classes, so all models are logistic regressions (the event is “fail”). We fitted four basic models: with all original features, with all new features, with the stepwise features, and with the principal components that explain 80% of the variance. Then we fitted ridge, lasso and elastic net (glmnet [5]). These add a penalty that stops the model from learning the training data too closely (overfitting). For the class imbalance we used SMOTE [6], ROSE [7] and class weights. All settings were chosen by 10-fold cross-validation repeated five times on the training set (caret [8]). Scaling, PCA, feature selection and resampling were done inside each fold, so there was no data leakage. We checked the logistic assumptions with Box–Tidwell tests [9], VIF, Cook’s distance, the Hosmer–Lemeshow test [10] and events per variable (EPV). On the test set we report accuracy, κ, sensitivity, specificity, precision, F1, balanced accuracy and AUC.",
+   "o": {}
+  },
+  {
+   "type": "h1",
+   "text": "Results"
+  },
+  {
+   "type": "h2",
+   "text": "A. Tidying"
+  },
+  {
+   "type": "p",
+   "text": "**Main result:** the data were clean, and the unusual values were real, so we kept them. There were no repeated rows, wrong labels or impossible values. 38 students have a final grade of 0, and 25 of them had a grade above 0 in the second term. These students left the course before the final exam, so they really failed, and we kept them. Five students have more than 30 absences (the highest is 75). This is possible in a school year of 93 days, so we did not delete them. Instead we used a log transform to reduce their effect.",
+   "o": {}
+  },
+  {
+   "type": "h2",
+   "text": "B. Exploratory Data Analysis"
+  },
+  {
+   "type": "p",
+   "text": "**Main result:** most variables are not symmetric, so we need non-parametric methods. Table 2 shows the summary statistics. The mean of G3 is 10.42 (SD 4.58), and the histogram has two peaks, one of them at zero (Fig. 1a). Absences are very skewed to the right (skewness 3.8; Fig. 1b). The Shapiro–Wilk test shows that G1, G2, G3, absences and age are not normal (all p < 0.001). Only 20 students (5.1%) do not want to go to university, and 51 students (12.9%) get extra school support.",
+   "o": {}
+  },
+  {
+   "type": "fig",
+   "file": "fig1_univariate.png",
+   "caption": "(a) Histogram of G3 (dashed line = pass mark 10); (b) histogram of absences; (c) G3 by number of past failures; (d) G3 by wish to go to university. Box plots show each student as a point (red = fail, blue = pass)."
+  },
+  {
+   "type": "table",
+   "caption": "Summary statistics of the numeric variables before imputation (n = 395)",
+   "header": [
+    "Variable",
+    "NA",
+    "Mean",
+    "SD",
+    "Med.",
+    "Range",
+    "Skew"
+   ],
+   "rows": [
+    [
+     "age",
+     "45",
+     "16.70",
+     "1.30",
+     "17",
+     "15–22",
+     "0.48"
+    ],
+    [
+     "Medu",
+     "0",
+     "2.75",
+     "1.09",
+     "3",
+     "0–4",
+     "-0.32"
+    ],
+    [
+     "Fedu",
+     "65",
+     "2.53",
+     "1.09",
+     "3",
+     "0–4",
+     "-0.06"
+    ],
+    [
+     "traveltime",
+     "0",
+     "1.45",
+     "0.70",
+     "1",
+     "1–4",
+     "1.59"
+    ],
+    [
+     "studytime",
+     "51",
+     "2.07",
+     "0.85",
+     "2",
+     "1–4",
+     "0.57"
+    ],
+    [
+     "failures",
+     "0",
+     "0.33",
+     "0.74",
+     "0",
+     "0–3",
+     "2.37"
+    ],
+    [
+     "famrel",
+     "39",
+     "3.94",
+     "0.91",
+     "4",
+     "1–5",
+     "-0.96"
+    ],
+    [
+     "freetime",
+     "52",
+     "3.20",
+     "0.97",
+     "3",
+     "1–5",
+     "-0.11"
+    ],
+    [
+     "goout",
+     "52",
+     "3.14",
+     "1.09",
+     "3",
+     "1–5",
+     "0.08"
+    ],
+    [
+     "Dalc",
+     "0",
+     "1.48",
+     "0.89",
+     "1",
+     "1–5",
+     "2.17"
+    ],
+    [
+     "Walc",
+     "0",
+     "2.29",
+     "1.29",
+     "2",
+     "1–5",
+     "0.61"
+    ],
+    [
+     "health",
+     "65",
+     "3.57",
+     "1.36",
+     "4",
+     "1–5",
+     "-0.50"
+    ],
+    [
+     "absences",
+     "65",
+     "5.57",
+     "7.82",
+     "4",
+     "0–75",
+     "3.80"
+    ],
+    [
+     "G1",
+     "0",
+     "10.91",
+     "3.32",
+     "11",
+     "3–19",
+     "0.24"
+    ],
+    [
+     "G2",
+     "0",
+     "10.71",
+     "3.76",
+     "11",
+     "0–19",
+     "-0.43"
+    ],
+    [
+     "G3",
+     "0",
+     "10.42",
+     "4.58",
+     "11",
+     "0–20",
+     "-0.73"
+    ]
+   ],
+   "widths": [
+    1180,
+    520,
+    660,
+    640,
+    620,
+    760,
+    660
+   ]
+  },
+  {
+   "type": "p",
+   "text": "**Main result:** past failures have the strongest link with the final grade. In the Spearman matrix (Fig. 2), G3 has a correlation of 0.96 with G2 and 0.88 with G1. This shows again that G1 and G2 must not be used as predictors. Among the predictors, G3 is related to failures (−0.36), Medu (0.23), Fedu (0.20), age (−0.17), goout (−0.13) and Dalc (−0.12), all with p < 0.02. Absences have almost no relation with G3 (ρ = 0.01). The strongest relations between predictors are Dalc–Walc (0.64) and Medu–Fedu (0.63), so later we joined each pair into one feature.",
+   "o": {}
+  },
+  {
+   "type": "fig",
+   "file": "fig2_correlation.png",
+   "caption": "Spearman correlation matrix of the numeric variables. Blue = positive, red = negative; the diagonal is each variable with itself (1)."
+  },
+  {
+   "type": "p",
+   "text": "**Main result:** among the categorical variables, only the wish to go to university is clearly related to failing. Students who do not want to go to university have 4.1 times higher odds of failing (95% CI 1.6–10.5; p = 0.004). 13 of these 20 students failed (Table 3, Fig. 3a). Students with school support have 1.8 times higher odds of failing (Table III gives 0.55 for “no” vs. “yes”, which is 1/1.82), but this is only borderline (p = 0.068). The CMH test, done separately for girls and boys, showed that sex does not change this result (common OR 0.58 for “no” vs. “yes”, i.e. 1.72 for supported students; p = 0.10; Woolf p = 0.56). Sex, address and Mjob are not significant, but children of mothers who work in health pass more often (Fig. 3b). The categorical predictors are only weakly related to each other (Cramér’s V ≤ 0.23).",
+   "o": {}
+  },
+  {
+   "type": "table",
+   "caption": "Association of qualitative predictors with failing",
+   "header": [
+    "Variable",
+    "χ² (df)",
+    "p",
+    "V",
+    "OR fail (95% CI)"
+   ],
+   "rows": [
+    [
+     "sex",
+     "1.68 (1)",
+     "0.195",
+     "0.07",
+     "1.35 (0.89-2.07)"
+    ],
+    [
+     "address",
+     "0.83 (1)",
+     "0.363",
+     "0.05",
+     "1.30 (0.79-2.13)"
+    ],
+    [
+     "Mjob",
+     "4.95 (4)",
+     "0.292",
+     "0.12",
+     "–"
+    ],
+    [
+     "schoolsup",
+     "3.33 (1)",
+     "0.068",
+     "0.10",
+     "0.55 (0.30-1.00)"
+    ],
+    [
+     "higher",
+     "8.35 (1)",
+     "0.004",
+     "0.16",
+     "4.10 (1.59-10.53)"
+    ]
+   ],
+   "widths": [
+    1000,
+    900,
+    720,
+    620,
+    1800
+   ]
+  },
+  {
+   "type": "p",
+   "text": "OR = odds of failing in the first group (F, Rural, no) compared with the second group. For 2×2 tables, χ² uses Yates’ continuity correction (e.g. schoolsup: 3.33 corrected, 3.94 uncorrected).",
+   "o": {
+    "noIndent": true,
+    "size": 16
+   }
+  },
+  {
+   "type": "fig",
+   "file": "fig3_mosaic.png",
+   "caption": "Mosaic plots of (a) higher and (b) mother’s job against pass/fail. Tile width = group size, numbers = counts, red = more students than expected, blue = fewer."
+  },
+  {
+   "type": "h2",
+   "text": "C. Missingness Mechanism and Imputation"
+  },
+  {
+   "type": "p",
+   "text": "**Main result:** the values are not missing completely at random, so we need multiple imputation. Only 111 students (28.1%) have no missing values, and there are 88 different patterns (Fig. 4). If we deleted all students with a missing value, we would lose 72% of the data. Little’s test shows that the values are not MCAR (χ² = 1036.6, df = 904, p = 0.0014). The tests in Table 4 found all four MAR patterns that we created, for example absences depending on Walc (p = 2×10⁻⁶). Four of the five MCAR variables showed no pattern. freetime was flagged by mistake (a Type I error), and we treated it as MAR to be safe. MNAR (values missing because of their own value) cannot be tested with the observed data. For example, students who drink a lot may hide their absences. Because we observe many related variables, the MAR assumption of MICE is reasonable.",
+   "o": {}
+  },
+  {
+   "type": "table",
+   "caption": "Missingness diagnostics and MICE distribution check",
+   "header": [
+    "Var.",
+    "%NA",
+    "LRT p",
+    "Holm-sig. predictors",
+    "Mech.",
+    "Mean obs→MICE",
+    "KS p"
+   ],
+   "rows": [
+    [
+     "Mjob",
+     "10.6",
+     "0.273",
+     "Medu",
+     "MAR",
+     "±1.2 pp",
+     "0.167*"
+    ],
+    [
+     "age",
+     "11.4",
+     "0.375",
+     "none",
+     "MCAR",
+     "16.70→16.66",
+     "1.000"
+    ],
+    [
+     "Fedu",
+     "16.5",
+     "0.156",
+     "none",
+     "MCAR",
+     "2.53→2.52",
+     "1.000"
+    ],
+    [
+     "studytime",
+     "12.9",
+     "<0.001",
+     "sex",
+     "MAR",
+     "2.07→2.05",
+     "1.000"
+    ],
+    [
+     "famrel",
+     "9.9",
+     "0.238",
+     "none",
+     "MCAR",
+     "3.94→3.96",
+     "1.000"
+    ],
+    [
+     "freetime",
+     "13.2",
+     "0.001",
+     "sex, Dalc, Walc",
+     "MAR",
+     "3.20→3.26",
+     "1.000"
+    ],
+    [
+     "goout",
+     "13.2",
+     "0.089",
+     "address",
+     "MAR",
+     "3.14→3.13",
+     "1.000"
+    ],
+    [
+     "health",
+     "16.5",
+     "0.504",
+     "none",
+     "MCAR",
+     "3.57→3.51",
+     "1.000"
+    ],
+    [
+     "absences",
+     "16.5",
+     "<0.001",
+     "Walc",
+     "MAR",
+     "5.57→6.24",
+     "0.968"
+    ]
+   ],
+   "widths": [
+    800,
+    450,
+    560,
+    1220,
+    560,
+    920,
+    530
+   ]
+  },
+  {
+   "type": "p",
+   "text": "LRT p: one global likelihood-ratio test of a logistic model with all observed variables (many degrees of freedom, so less power). Holm-sig.: variables significant in single-variable tests after Holm correction. KS p: observed values vs. the full column after filling (the filled values alone differ for absences, KS p = 0.009, see text); for 1–5 ratings, the many ties make KS p close to 1. *Mjob: chi-square test of the filled categories (proportions changed by at most 1.2 points).",
+   "o": {
+    "noIndent": true,
+    "size": 15
+   }
+  },
+  {
+   "type": "fig",
+   "file": "fig4_missing_pattern.png",
+   "caption": "Map of missing values in the nine variables (each row is a student, sorted by number of missing values; red = missing)."
+  },
+  {
+   "type": "p",
+   "text": "**Main result:** MICE did not change the distributions. For every variable, the data before and after filling look the same (KS p ≥ 0.97; Table 4, Fig. 5). The Mjob proportions changed by at most 1.2 points. The filled absences are higher than the observed ones (KS p = 0.009). This direction is correct, because the hidden values were also higher (true mean 6.40, observed mean 5.57). But MICE filled them too high (mean of the filled values 9.65). The full column is still close to the observed one (mean 6.24, KS p = 0.97). k-NN made the data less spread out (SD of freetime 0.97 → 0.93), and its filled values were different from the observed ones for age and freetime (KS p = 0.044 and 0.033). So we used MICE.",
+   "o": {}
+  },
+  {
+   "type": "fig",
+   "file": "fig5_imputation_density.png",
+   "caption": "Distribution of four variables before filling (observed) and after filling with MICE and k-NN."
+  },
+  {
+   "type": "h2",
+   "text": "D. Confirmatory Data Analysis"
+  },
+  {
+   "type": "p",
+   "text": "**Main result:** past failures, the wish to go to university, school support, mother’s job and sex all have a significant effect on the final grade. Table 5 shows the tests. Normality was not met in any case (Shapiro p < 10⁻⁴), mostly because of the zero grades of the students who left (Fig. 6). So we could not use parametric tests, and we used non-parametric tests. ~Students with past failures have much lower final grades (Kruskal–Wallis, p < 0.0001, ε² = 0.13)~: the medians are 11, 9 and 7 for 0, 1 and 2+ failures. Dunn’s test (Holm-adjusted) shows that all three failure groups differ from each other. Students who want to go to university have higher grades (median 11 vs. 8; Mann–Whitney p = 0.0006). Students with school support have lower grades (p = 0.003). Boys have slightly higher grades (p = 0.041, small effect r = 0.10). Children of mothers who work in health have the highest grades (median 13; Kruskal–Wallis p = 0.005); Dunn’s test shows that the health group differs from the at_home and other groups. Going out (p = 0.16) and the change from G1 to G2 (p = 0.42) were not significant. If we correct for the 8 tests in Table V (Holm), the effect of sex is no longer significant (adjusted p = 0.16), while failures, higher, school support and Mjob stay significant.",
+   "o": {}
+  },
+  {
+   "type": "table",
+   "caption": "Confirmatory tests on the imputed data (n = 395)",
+   "header": [
+    "Question",
+    "SW p",
+    "Lev. p",
+    "Test",
+    "p-value",
+    "Effect"
+   ],
+   "rows": [
+    [
+     "G1 vs G2 (paired)",
+     "<0.001",
+     "–",
+     "WSR",
+     "0.420",
+     "Δmed = 0.0"
+    ],
+    [
+     "G1 by sex",
+     "<0.001",
+     "0.484",
+     "MW",
+     "0.060",
+     "r = 0.09"
+    ],
+    [
+     "G3 by sex",
+     "<0.001",
+     "0.794",
+     "MW",
+     "0.041",
+     "r = 0.10"
+    ],
+    [
+     "G3 by higher",
+     "<0.001",
+     "0.593",
+     "MW",
+     "<0.001",
+     "r = 0.17"
+    ],
+    [
+     "G3 by failures (0/1/2+)",
+     "<0.001",
+     "0.339",
+     "KW",
+     "<0.001",
+     "ε² = 0.130"
+    ],
+    [
+     "G3 by Mjob",
+     "<0.001",
+     "0.557",
+     "KW",
+     "0.005",
+     "ε² = 0.028"
+    ],
+    [
+     "G3 by goout",
+     "<0.001",
+     "0.411",
+     "KW",
+     "0.161",
+     "ε² = 0.007"
+    ],
+    [
+     "G3 by schoolsup",
+     "<0.001",
+     "0.002",
+     "MW",
+     "0.003",
+     "r = 0.15"
+    ]
+   ],
+   "widths": [
+    1350,
+    650,
+    650,
+    600,
+    750,
+    1040
+   ]
+  },
+  {
+   "type": "p",
+   "text": "SW: smallest Shapiro–Wilk p; Lev.: Levene test p; WSR: Wilcoxon signed-rank; MW: Mann–Whitney; KW: Kruskal–Wallis.",
+   "o": {
+    "noIndent": true,
+    "size": 15
+   }
+  },
+  {
+   "type": "fig",
+   "file": "fig6_cda_assumptions.png",
+   "caption": "Checking normality: QQ plots of (a) ANOVA residuals of G3 by failures and (b) G2 − G1 differences; (c) G1 by sex (not normal either, Mann–Whitney p = 0.060)."
+  },
+  {
+   "type": "h2",
+   "text": "E. Engineered Features, Selection and Dimension Reduction"
+  },
+  {
+   "type": "p",
+   "text": "**Main result:** absences have a U-shaped relation with failing. After filling the missing values, the log transform reduced the skewness of absences from 3.50 to 0.04. The plots of the new features (Fig. 7) showed that students with zero absences fail most often (43.0%). The fail rate is lowest for 1–2 absences (22.5%) and goes up again above 10 absences (40.3%). The reason is that all 38 students who left the course originally had zero absences, because absences are not counted after a student leaves (33 of them still have 0 after filling). So we added the zero_abs feature (χ² p = 0.018). Failing is also more common after a past failure (62.7% vs. 25.0%) and less common when the parents have more education (p = 0.006). The alcohol index is not related to the outcome (p = 0.34).",
+   "o": {}
+  },
+  {
+   "type": "fig",
+   "file": "fig7_fe_eda.png",
+   "caption": "New features: share of fail and pass by (a) absence group, (c) highest parental education, (d) past failures; (b) alcohol index for fail and pass."
+  },
+  {
+   "type": "p",
+   "text": "**Main result:** stepwise AIC kept nine features, and lasso kept only one. The filter kept five features (Table 6). Stepwise AIC kept nine, and its model has a lower AIC than the full model (337.4 vs. 346.5). Lasso kept only failures_c. This shows that the signal is weak without the earlier grades. Stepwise AIC removed ~higher~, because only 20 students answered “no”, and part of its information is already in failures and age.",
+   "o": {}
+  },
+  {
+   "type": "table",
+   "caption": "Feature selection on the training set",
+   "header": [
+    "Feature",
+    "Filter p",
+    "Filter",
+    "Step-AIC",
+    "Lasso 1se"
+   ],
+   "rows": [
+    [
+     "sex",
+     "0.357",
+     "",
+     "yes",
+     ""
+    ],
+    [
+     "address",
+     "0.425",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Mjob",
+     "0.226",
+     "",
+     "yes",
+     ""
+    ],
+    [
+     "schoolsup",
+     "0.109",
+     "",
+     "yes",
+     ""
+    ],
+    [
+     "higher",
+     "0.009",
+     "yes",
+     "",
+     ""
+    ],
+    [
+     "age",
+     "0.040",
+     "yes",
+     "yes",
+     ""
+    ],
+    [
+     "parent_edu",
+     "0.030",
+     "yes",
+     "",
+     ""
+    ],
+    [
+     "traveltime",
+     "0.234",
+     "",
+     "",
+     ""
+    ],
+    [
+     "studytime",
+     "0.129",
+     "",
+     "",
+     ""
+    ],
+    [
+     "failures_c",
+     "<0.001",
+     "yes",
+     "yes",
+     "yes"
+    ],
+    [
+     "famrel",
+     "0.062",
+     "",
+     "yes",
+     ""
+    ],
+    [
+     "freetime",
+     "0.619",
+     "",
+     "",
+     ""
+    ],
+    [
+     "goout",
+     "0.091",
+     "",
+     "yes",
+     ""
+    ],
+    [
+     "alc",
+     "0.737",
+     "",
+     "",
+     ""
+    ],
+    [
+     "health",
+     "0.137",
+     "",
+     "",
+     ""
+    ],
+    [
+     "log_abs",
+     "0.366",
+     "",
+     "yes",
+     ""
+    ],
+    [
+     "zero_abs",
+     "0.006",
+     "yes",
+     "yes",
+     ""
+    ]
+   ],
+   "widths": [
+    1300,
+    1000,
+    900,
+    950,
+    890
+   ]
+  },
+  {
+   "type": "p",
+   "text": "**Main result:** dimension reduction did not separate passing and failing students. In PCA, the first two components explain only 11.5% and 10.5% of the variance, and we need 12 of the 20 components to explain 80%. PCA was fitted on the 297 training students (this gives the numbers above), and then all 395 students were placed on its first two axes for Fig. 8; t-SNE and UMAP were run on all 395 students. All three used the same 20 standardized columns as the regression models (categories as 0/1 dummy columns). t-SNE and UMAP show groups (Fig. 8), but these groups come from yes/no variables like sex, not from pass or fail. For all settings, kNN purity is only 0.585–0.611, which is close to the random value of 0.558 (0.671² + 0.329²). With Euclidean distance, the 0/1 dummy columns dominate the maps, which explains why the groups follow variables like sex; a mixed-data method such as FAMD would treat categorical and numeric variables more evenly. Small perplexity or n_neighbors values split the students into many small groups, and large values give one big cloud. Principal components can be used in a model, because the same rotation can be used on the test data, but they are hard to explain. t-SNE and UMAP results cannot be used as model inputs: they cannot place new students well, they change in every run, and they carry almost no pass/fail information. So we used only PCA in the models.",
+   "o": {}
+  },
+  {
+   "type": "fig",
+   "file": "fig8_dimred.png",
+   "caption": "2-D maps of the students coloured by outcome: PCA, t-SNE (four perplexities) and UMAP (five settings), with kNN purity (random value 0.558 = 0.671² + 0.329²; all 395 students)."
+  },
+  {
+   "type": "h2",
+   "text": "F. Logistic Regression Assumptions"
+  },
+  {
+   "type": "p",
+   "text": "**Main result:** after adding the new features, all logistic regression assumptions are met. Table 7 shows the checks. In the model with the original features, the Box–Tidwell test shows that the effect of absences is not linear on the log-odds scale (p = 0.036). Using only log_abs made it worse (p = 0.0006) because of the U shape. Adding zero_abs solved the problem (p = 0.74), and all other numeric predictors pass (p ≥ 0.08). There is no strong multicollinearity (VIF ≤ 3.6). No standardized residual is larger than 3, and the largest Cook’s distance is 0.04, so no single student controls the model. The Hosmer–Lemeshow tests show a good fit. The full models have only about five failing students per variable, which is less than the usual 10. This is a reason to use fewer variables (stepwise, EPV = 8.2) or penalized models.",
+   "o": {}
+  },
+  {
+   "type": "table",
+   "caption": "Assumption checks on the training fits",
+   "header": [
+    "Model",
+    "Box–Tidwell (worst)",
+    "Max VIF",
+    "Max Cook",
+    "HL p",
+    "EPV",
+    "AIC"
+   ],
+   "rows": [
+    [
+     "Raw (18 var.)",
+     "absences p = 0.036",
+     "3.06",
+     "0.042",
+     "0.846",
+     "4.7",
+     "363.5"
+    ],
+    [
+     "Engineered",
+     "freetime p = 0.082",
+     "3.56",
+     "0.040",
+     "0.533",
+     "4.9",
+     "346.5"
+    ],
+    [
+     "Stepwise",
+     "all p > 0.08",
+     "3.27",
+     "0.038",
+     "0.867",
+     "8.2",
+     "337.4"
+    ]
+   ],
+   "widths": [
+    1150,
+    1600,
+    650,
+    650,
+    550,
+    450,
+    560
+   ]
+  },
+  {
+   "type": "h2",
+   "text": "G. Model Comparison"
+  },
+  {
+   "type": "p",
+   "text": "**Main result:** without balancing, all models give similar results. Table 8 and Fig. 9 compare the models. The new features helped: the CV AUC increased from 0.653 to 0.696, and the test AUC from 0.729 to 0.751. The models without balancing have test AUCs between 0.741 and 0.758. This range is smaller than the CV standard deviation (0.08–0.10), so these differences are not important. The test AUCs are about 0.05 higher than the CV AUCs; this is also within one CV standard deviation and comes from the small test set (98 students). The PCA model has the highest accuracy (0.786) only because it rarely predicts “fail” (specificity 0.970). Ridge, lasso and elastic net chose small penalties and had the same CV AUC (about 0.70) as the full model. In Table VIII, lasso is tuned for the highest CV AUC and chose a very small penalty (λ = 0.001), so it keeps almost all features; Table VI used the stricter λ1se rule, which kept only failures_c. Because the penalties are so small, the engineered logistic model, lasso and elastic net give the same test predictions at the 0.5 cut-off. The predictors were not strongly correlated and there were about 13 students per parameter, so there was little overfitting to fix. We chose the stepwise model as the best simple model: its test AUC (0.748) is close to ridge (0.758), it uses half of the parameters, and it has the lowest AIC.",
+   "o": {}
+  },
+  {
+   "type": "p",
+   "text": "**Main result:** balancing almost doubled the number of failing students found. Without balancing, the models find only 34–41% of the failing students. With balancing inside the CV folds, Logistic + SMOTE found 71.9% (F1 0.657, κ 0.469). The cost-sensitive elastic net had the highest AUC (0.768), with sensitivity 0.688 and specificity 0.773. The AUC did not change much, because balancing mainly moves the cut-off point and does not change the order of the students by risk. ROSE was the worst (AUC 0.681), because its random noise creates unrealistic students when many variables are yes/no. There are only 32 failing students in the test set, so one student changes the sensitivity by 3.1 points. Small differences should not be over-interpreted. We chose the cost-sensitive elastic net as the final model: it had the highest CV AUC (0.699) and test AUC (0.768), and it does not need made-up students, which ROSE showed can be unrealistic. Logistic + SMOTE was slightly better on accuracy, κ, sensitivity and F1, but the difference is only one student (23 vs. 22 of the 32 failing students).",
+   "o": {}
+  },
+  {
+   "type": "table",
+   "caption": "Cross-validated (training) and test-set performance; positive class = fail",
+   "header": [
+    "Model",
+    "CV AUC",
+    "Acc.",
+    "κ",
+    "Sens.",
+    "Spec.",
+    "Prec.",
+    "F1",
+    "Bal. Acc.",
+    "Test AUC"
+   ],
+   "rows": [
+    [
+     "Logit: raw",
+     "0.653",
+     "0.704",
+     "0.249",
+     "0.344",
+     "0.879",
+     "0.579",
+     "0.431",
+     "0.611",
+     "0.729"
+    ],
+    [
+     "Logit: engineered",
+     "0.696",
+     "0.704",
+     "0.275",
+     "0.406",
+     "0.848",
+     "0.565",
+     "0.473",
+     "0.627",
+     "0.751"
+    ],
+    [
+     "Logit: stepwise",
+     "0.670",
+     "0.755",
+     "0.372",
+     "0.406",
+     "0.924",
+     "0.722",
+     "0.520",
+     "0.665",
+     "0.748"
+    ],
+    [
+     "Logit: PCA",
+     "0.667",
+     "0.786",
+     "0.436",
+     "0.406",
+     "0.970",
+     "0.867",
+     "0.553",
+     "0.688",
+     "0.741"
+    ],
+    [
+     "Ridge",
+     "0.697",
+     "0.714",
+     "0.281",
+     "0.375",
+     "0.879",
+     "0.600",
+     "0.462",
+     "0.627",
+     "0.758"
+    ],
+    [
+     "Lasso",
+     "0.697",
+     "0.704",
+     "0.275",
+     "0.406",
+     "0.848",
+     "0.565",
+     "0.473",
+     "0.627",
+     "0.752"
+    ],
+    [
+     "EN",
+     "0.698",
+     "0.704",
+     "0.275",
+     "0.406",
+     "0.848",
+     "0.565",
+     "0.473",
+     "0.627",
+     "0.754"
+    ],
+    [
+     "Logit + SMOTE",
+     "0.691",
+     "0.755",
+     "0.469",
+     "0.719",
+     "0.773",
+     "0.605",
+     "0.657",
+     "0.746",
+     "0.761"
+    ],
+    [
+     "Logit + ROSE",
+     "0.689",
+     "0.694",
+     "0.326",
+     "0.594",
+     "0.742",
+     "0.528",
+     "0.559",
+     "0.668",
+     "0.681"
+    ],
+    [
+     "Logit + cost-sens.",
+     "0.697",
+     "0.735",
+     "0.425",
+     "0.688",
+     "0.758",
+     "0.579",
+     "0.629",
+     "0.723",
+     "0.761"
+    ],
+    [
+     "EN + SMOTE",
+     "0.696",
+     "0.735",
+     "0.425",
+     "0.688",
+     "0.758",
+     "0.579",
+     "0.629",
+     "0.723",
+     "0.756"
+    ],
+    [
+     "EN + cost-sens.",
+     "0.699",
+     "0.745",
+     "0.442",
+     "0.688",
+     "0.773",
+     "0.595",
+     "0.638",
+     "0.730",
+     "0.768"
+    ]
+   ],
+   "widths": [
+    1260,
+    420,
+    420,
+    420,
+    420,
+    420,
+    420,
+    420,
+    420,
+    420
+   ]
+  },
+  {
+   "type": "fig",
+   "file": "fig9_roc_path.png",
+   "caption": "(a) ROC curves of selected models on the test set; (b) elastic-net coefficients as the penalty changes (dashed line = penalty chosen by CV; nine key coefficients are labelled, the rest are grey)."
+  },
+  {
+   "type": "h2",
+   "text": "H. Interpretation of Coefficients"
+  },
+  {
+   "type": "p",
+   "text": "**Main result:** the coefficients agree with the EDA and make sense. Table 9 shows the stepwise model as odds ratios for failing (the reference groups are girls, mother at home and no support). It also shows the same model averaged over the five filled datasets (Rubin’s rules) and the elastic-net coefficients. All three give the same directions. Each past failure (failures_c, coded 0, 1, 2) multiplies the odds of failing by 2.8 (95% CI 1.7–4.5). This is the strongest and most stable effect. Each step on the going-out scale increases the odds by 46%. Going out was not significant alone in Table 5 (p = 0.16), but it becomes significant when past failures and the other factors are held fixed. Better family relations decrease the odds (OR 0.72). Children of mothers who work in health or services have lower odds than children of mothers at home (OR 0.24 and 0.36). School support has OR 3.1. This does not mean that support is bad: schools give support to students who already have problems (reverse causation). Zero absences (OR 7.6) mostly shows the students who left. For the other students, more absences increase the risk (OR 1.54 per log unit). The effects of sex and age are not significant, but they have the same direction as in the EDA. After averaging over the five datasets, the effects of services, famrel and log_abs are no longer significant (p = 0.13, 0.08, 0.09), so we should be careful with them. The p-values in Table IX come after stepwise selection on the same training data, so they are a little optimistic; this is one more reason to check them with pooling and with the elastic net. ~higher~ keeps a protective sign in the elastic net (−0.16).",
+   "o": {}
+  },
+  {
+   "type": "table",
+   "caption": "Final stepwise logistic model (odds of failing) and coefficients of the unweighted elastic net (all predictors, including 0/1 dummies, standardized)",
+   "header": [
+    "Term",
+    "OR (95% CI)",
+    "p",
+    "Pooled OR (p)",
+    "EN β (std)"
+   ],
+   "rows": [
+    [
+     "Male (vs F)",
+     "0.65 (0.37–1.17)",
+     "0.152",
+     "0.65 (0.144)",
+     "-0.29"
+    ],
+    [
+     "Mjob: health",
+     "0.24 (0.06–0.90)",
+     "0.034",
+     "0.21 (0.044)",
+     "-0.28"
+    ],
+    [
+     "Mjob: other",
+     "0.78 (0.35–1.71)",
+     "0.531",
+     "0.85 (0.685)",
+     "-0.05"
+    ],
+    [
+     "Mjob: services",
+     "0.36 (0.15–0.88)",
+     "0.025",
+     "0.47 (0.130)",
+     "-0.32"
+    ],
+    [
+     "Mjob: teacher",
+     "1.30 (0.49–3.47)",
+     "0.595",
+     "1.52 (0.423)",
+     "0.23"
+    ],
+    [
+     "School support",
+     "3.06 (1.32–7.13)",
+     "0.009",
+     "2.93 (0.014)",
+     "0.37"
+    ],
+    [
+     "Age (year)",
+     "1.22 (0.96–1.54)",
+     "0.105",
+     "1.23 (0.140)",
+     "0.23"
+    ],
+    [
+     "Failures (each)",
+     "2.81 (1.74–4.51)",
+     "<0.001",
+     "2.80 (<0.001)",
+     "0.53"
+    ],
+    [
+     "Family relations",
+     "0.72 (0.52–0.98)",
+     "0.040",
+     "0.75 (0.080)",
+     "-0.28"
+    ],
+    [
+     "Going out",
+     "1.46 (1.11–1.91)",
+     "0.006",
+     "1.48 (0.014)",
+     "0.46"
+    ],
+    [
+     "log(1+absences)",
+     "1.54 (1.00–2.36)",
+     "0.048",
+     "1.52 (0.086)",
+     "0.39"
+    ],
+    [
+     "Zero absences",
+     "7.58 (2.54–22.60)",
+     "<0.001",
+     "6.16 (0.004)",
+     "0.76"
+    ]
+   ],
+   "widths": [
+    1250,
+    1350,
+    650,
+    1150,
+    640
+   ]
+  },
+  {
+   "type": "h1",
+   "text": "Conclusion"
+  },
+  {
+   "type": "p",
+   "text": "**Can we predict which students will fail using only background information?** Yes, but not perfectly. We tested the final model (cost-sensitive elastic net) on 98 new students, and 32 of them failed. The model marked 37 students as at risk. 22 of them really failed, and 15 were false alarms. The model missed 10 of the 32 failing students. So the model finds about 7 out of 10 failing students, and about 6 out of 10 marked students really fail. It ranks students by risk much better than chance (AUC 0.77), but it is not perfect.",
+   "o": {}
+  },
+  {
+   "type": "p",
+   "text": "**Who is at risk?** The data show a clear picture of a student who may fail mathematics. The strongest sign is failing a class before: each past failure almost triples the odds of failing (OR 2.8). Students who go out with friends a lot (OR 1.46 per step), who have weak family relations, who already get extra school support, or who do not want to go to university (OR 4.1 in the EDA; in the elastic net, wanting to go to university has a protective coefficient of −0.16) are also more at risk. Students with zero absences are a special group: most of them left school during the year. Students whose mother works in health and students with good family relations have the lowest risk.",
+   "o": {}
+  },
+  {
+   "type": "p",
+   "text": "**What does not matter?** Address, travel time, study time, free time, health and alcohol use had no clear relation with failing when the other factors were known. Boys and older students showed a direction, but these effects were not certain.",
+   "o": {}
+  },
+  {
+   "type": "p",
+   "text": "**What does this mean for a school?** A school can use this model at the start of the year, before any grades, as a first check. Teachers can look at the marked students and help them early, starting with students who failed before. A false alarm costs little (some extra help for a student who would pass), but a missed student may fail. So it is more important to find failing students than to avoid false alarms. This is why we chose a balanced model. The models without balancing were more accurate but found only about 4 out of 10 failing students.",
+   "o": {}
+  },
+  {
+   "type": "p",
+   "text": "**Limits.** Background information alone cannot predict failing perfectly; when first-term grades are known, prediction is much better. The data come from 395 students in two Portuguese schools, so the results show relations, not causes, and they should be checked in other schools. The test set is small (one student changes sensitivity by about 3 points), and the missing values in this project were created by us.",
+   "o": {}
+  },
+  {
+   "type": "h1",
+   "text": "AI Tool Usage Statement"
+  },
+  {
+   "type": "p",
+   "text": "[Edit before submission so that it states your actual use.] Claude (Anthropic) was used as a coding and writing assistant: to draft and debug the R scripts, to suggest the structure of this report and to proof-read the text. All analysis choices, outputs and interpretations were checked by the author, who takes responsibility for the content.",
+   "o": {}
+  },
+  {
+   "type": "h1",
+   "text": "Reproducibility"
+  },
+  {
+   "type": "p",
+   "text": "All code (R 4.3; mice, VIM, vcd, caret, glmnet, themis, ROSE, Rtsne, uwot), the data with missing values, the figures and an interactive plot are in the project’s GitHub repository [link]. The full analysis runs with one command, Rscript R/run_all.R (seed 411).",
+   "o": {}
+  }
+ ],
+ "refs": [
+  "P. Cortez and A. Silva, “Using data mining to predict secondary school student performance,” in Proc. 5th Future Business Technology Conf. (FUBUTEC), Porto, Portugal, 2008, pp. 5–12.",
+  "P. Cortez, “Student Performance,” UCI Machine Learning Repository, 2008. doi: 10.24432/C5TG7T.",
+  "R. J. A. Little, “A test of missing completely at random for multivariate data with missing values,” J. Amer. Statist. Assoc., vol. 83, no. 404, pp. 1198–1202, 1988.",
+  "S. van Buuren and K. Groothuis-Oudshoorn, “mice: Multivariate imputation by chained equations in R,” J. Statist. Softw., vol. 45, no. 3, pp. 1–67, 2011.",
+  "J. Friedman, T. Hastie, and R. Tibshirani, “Regularization paths for generalized linear models via coordinate descent,” J. Statist. Softw., vol. 33, no. 1, pp. 1–22, 2010.",
+  "N. V. Chawla, K. W. Bowyer, L. O. Hall, and W. P. Kegelmeyer, “SMOTE: Synthetic minority over-sampling technique,” J. Artif. Intell. Res., vol. 16, pp. 321–357, 2002.",
+  "G. Menardi and N. Torelli, “Training and assessing classification rules with imbalanced data,” Data Min. Knowl. Discov., vol. 28, no. 1, pp. 92–122, 2014.",
+  "M. Kuhn, “Building predictive models in R using the caret package,” J. Statist. Softw., vol. 28, no. 5, pp. 1–26, 2008.",
+  "G. E. P. Box and P. W. Tidwell, “Transformation of the independent variables,” Technometrics, vol. 4, no. 4, pp. 531–550, 1962.",
+  "D. W. Hosmer, S. Lemeshow, and R. X. Sturdivant, Applied Logistic Regression, 3rd ed. Hoboken, NJ, USA: Wiley, 2013.",
+  "L. van der Maaten and G. Hinton, “Visualizing data using t-SNE,” J. Mach. Learn. Res., vol. 9, pp. 2579–2605, 2008.",
+  "L. McInnes, J. Healy, and J. Melville, “UMAP: Uniform manifold approximation and projection for dimension reduction,” arXiv:1802.03426, 2018.",
+  "STAT 411 Lecture Notes 1–8 (Introduction, EDA, Preprocessing, Missing Data, Feature Selection, Dimension Reduction, Regularization, Categorical Data Analysis), METU, 2026."
+ ]
+}
